@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NYTCore — Union Raid Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0c14;--bg2:#12131f;--bg3:#1a1b2e;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --accent:#7b6cf6;--accent2:#a78bfa;--accent-glow:rgba(123,108,246,0.18);
+  --text:#e8e8f0;--text2:#8888a8;--text3:#55556a;
+  --danger:#e24b4a;--success:#3dca8a;--gold:#f0a500;
+  --radius:10px;--radius-lg:14px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+#loading-overlay{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;transition:opacity .3s}
+.loading-logo{font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--accent2);margin-bottom:10px;text-align:center}
+.loading-dots{display:flex;gap:6px;justify-content:center}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:bounce 1.2s infinite}
+.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-8px);opacity:1}}
+.center-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem;background:radial-gradient(ellipse at 50% 0%,rgba(123,108,246,.12) 0%,transparent 70%)}
+.auth-box{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:2.5rem 2rem;max-width:400px;width:100%}
+.auth-logo{font-family:'Rajdhani',sans-serif;font-size:30px;font-weight:700;color:var(--accent2);letter-spacing:1px;text-align:center;margin-bottom:4px}
+.auth-sub{font-size:13px;color:var(--text2);text-align:center;margin-bottom:1.75rem}
+.auth-tabs{display:flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:1.5rem}
+.auth-tab{flex:1;padding:8px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;border:none;color:var(--text2);font-family:'Inter',sans-serif;transition:background .15s,color .15s}
+.auth-tab.active{background:var(--accent-glow);color:var(--accent2)}
+.auth-divider{display:flex;align-items:center;gap:10px;margin:1rem 0}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.auth-divider span{font-size:11px;color:var(--text3)}
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.form-group label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px}
+.form-group input,.form-group select{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;color:var(--text);font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s;-webkit-appearance:none}
+.form-group input:focus,.form-group select:focus{border-color:rgba(123,108,246,.5)}
+.form-group select option{background:var(--bg3)}
+.field-err{font-size:11px;color:var(--danger);margin-top:3px;display:none}
+.btn-primary{width:100%;padding:10px;background:var(--accent);border:none;border-radius:var(--radius);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:opacity .15s;margin-top:4px}
+.btn-primary:hover{opacity:.88}.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px 16px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:background .15s;font-family:'Inter',sans-serif}
+.btn-google:hover{background:rgba(255,255,255,.06)}
+.auth-switch{font-size:12px;color:var(--text3);text-align:center;margin-top:1rem}
+.auth-switch a{color:var(--accent2);cursor:pointer}
+.auth-err{background:rgba(226,75,74,.1);border:1px solid rgba(226,75,74,.2);border-radius:var(--radius);padding:9px 12px;font-size:12px;color:var(--danger);margin-bottom:12px;display:none}
+.guild-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.guild-card{border:1px solid var(--border);border-radius:var(--radius);padding:8px 4px;cursor:pointer;text-align:center;background:var(--bg3);transition:all .12s}
+.guild-card:hover{border-color:var(--border2)}.guild-card.selected{border-color:var(--accent);background:var(--accent-glow)}
+.guild-card .guild-icon{font-size:18px;margin-bottom:3px}
+.guild-card .guild-name{font-size:10px;color:var(--text2);font-weight:500;line-height:1.2}
+.guild-card.selected .guild-name{color:var(--accent2)}
+/* TOPBAR */
+#app-screen{display:none}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;height:56px;background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;gap:8px}
+.topbar-left{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.topbar-logo{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:var(--accent2)}
+.topbar-sep{color:var(--text3)}
+.topbar-title{font-size:13px;color:var(--text2)}
+.live-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--success);background:rgba(61,202,138,.08);border:1px solid rgba(61,202,138,.2);border-radius:20px;padding:2px 9px}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--success);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.leader-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--gold);background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);border-radius:20px;padding:2px 9px}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.user-pill{display:flex;align-items:center;gap:7px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:4px 12px 4px 5px;font-size:13px;color:var(--text2)}
+.avatar-fallback{width:26px;height:26px;border-radius:50%;background:var(--accent-glow);border:1px solid rgba(123,108,246,.3);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--accent2);flex-shrink:0}
+.guild-pill{font-size:11px;padding:2px 9px;border-radius:20px;background:var(--accent-glow);border:1px solid rgba(123,108,246,.25);color:var(--accent2);cursor:pointer;transition:background .15s}
+.guild-pill:hover{background:rgba(123,108,246,.28)}
+/* LANG SWITCHER */
+.lang-switcher{display:flex;gap:2px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:2px;flex-shrink:0}
+.lang-btn{padding:4px 8px;border:none;background:transparent;color:var(--text3);font-size:11px;font-weight:600;cursor:pointer;border-radius:6px;font-family:'Inter',sans-serif;transition:background .12s,color .12s;letter-spacing:.3px}
+.lang-btn.active{background:var(--accent-glow);color:var(--accent2)}
+.lang-btn:hover:not(.active){color:var(--text)}
+.btn-signout{background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 11px;color:var(--text2);font-size:12px;cursor:pointer;font-family:'Inter',sans-serif;transition:border-color .15s,color .15s}
+.btn-signout:hover{border-color:var(--border2);color:var(--text)}
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:1.5rem;border-bottom:1px solid var(--border);padding-bottom:0}
+.tab-btn{padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;border:none;color:var(--text2);font-family:'Inter',sans-serif;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s,border-color .15s}
+.tab-btn.active{color:var(--accent2);border-bottom-color:var(--accent)}
+.tab-btn:hover:not(.active){color:var(--text)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.main{max-width:960px;margin:0 auto;padding:1.5rem}
+/* FORM */
+.form-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem 1.5rem;margin-bottom:1.5rem}
+.form-card h2{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:600;color:var(--text);margin-bottom:1rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr 1fr}}
+.form-card .form-group{margin-bottom:0}
+.chars-section{margin-top:12px}
+.chars-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.chars-count{color:var(--accent2)}
+.selected-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;min-height:0}
+.sel-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:var(--accent-glow);border:1px solid rgba(123,108,246,.35);border-radius:20px;font-size:12px;color:var(--accent2);cursor:pointer;user-select:none;transition:all .1s}
+.sel-chip:hover{background:rgba(226,75,74,.1);border-color:rgba(226,75,74,.3);color:var(--danger)}
+.btn-open-picker{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text2);font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;transition:border-color .15s;text-align:left}
+.btn-open-picker:hover{border-color:var(--border2);color:var(--text)}
+.btn-open-picker:disabled{opacity:.5;cursor:not-allowed}
+.form-actions{display:flex;gap:8px;margin-top:14px}
+.btn-run{flex:1;padding:9px 16px;background:var(--accent);border:none;border-radius:var(--radius);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:opacity .15s}
+.btn-run:hover{opacity:.88}.btn-run:disabled{opacity:.45;cursor:not-allowed}
+.btn-sec{padding:9px 14px;background:transparent;border:1px solid var(--border);border-radius:var(--radius);color:var(--text2);font-size:13px;cursor:pointer;font-family:'Inter',sans-serif}
+.btn-sec:hover{border-color:var(--border2);color:var(--text)}
+/* SUMMARY */
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem}
+@media(max-width:600px){.summary-grid{grid-template-columns:repeat(2,1fr)}}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.1rem}
+.stat-card.highlight{border-color:rgba(123,108,246,.3);background:rgba(123,108,246,.04)}
+.stat-card.highlight .stat-val{color:var(--accent2)}
+.stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.stat-val{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--text)}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:2px}
+/* RESULTS */
+.results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.results-header h2{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:600;color:var(--text)}
+.results-actions{display:flex;gap:6px;align-items:center}
+.filter-select{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:5px 10px;color:var(--text2);font-size:12px;font-family:'Inter',sans-serif;cursor:pointer;outline:none}
+.btn-danger{padding:5px 11px;background:transparent;border:1px solid rgba(226,75,74,.3);border-radius:var(--radius);color:var(--danger);font-size:12px;cursor:pointer;font-family:'Inter',sans-serif}
+.btn-danger:hover{background:rgba(226,75,74,.08)}
+/* ENTRY CARDS */
+.entry-list{display:flex;flex-direction:column;gap:8px}
+.entry-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;transition:border-color .15s}
+.entry-card:hover{border-color:var(--border2)}
+.entry-card.own-entry{border-color:rgba(123,108,246,.2)}
+.entry-card.counted{border-color:rgba(61,202,138,.3);background:rgba(61,202,138,.03)}
+.rank-num{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--text3);text-align:center}
+.rank-num.gold{color:var(--gold)}.rank-num.silver{color:#a0a0b8}.rank-num.bronze{color:#cd7f32}
+.entry-body{min-width:0}
+.entry-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.entry-user{font-size:15px;font-weight:600;color:var(--text)}
+.entry-own-label{font-size:11px;color:var(--accent2)}
+.boss-tag{font-size:11px;padding:2px 9px;border-radius:20px;background:var(--bg3);border:1px solid var(--border);color:var(--text2)}
+.diff-tag{font-size:11px;padding:2px 9px;border-radius:20px}
+.diff-hard{background:rgba(226,75,74,.1);border:1px solid rgba(226,75,74,.2);color:#e24b4a}
+.diff-normal{background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.2);color:#ef9f27}
+.diff-easy{background:rgba(61,202,138,.1);border:1px solid rgba(61,202,138,.2);color:#3dca8a}
+.entry-meta{font-size:11px;color:var(--text3);margin-bottom:6px}
+.entry-chars{display:flex;flex-wrap:wrap;gap:4px}
+.char-tag{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--accent-glow);color:var(--accent2);border:1px solid rgba(123,108,246,.2)}
+.entry-bar-wrap{grid-column:1/-1;height:3px;background:var(--bg3);border-radius:3px;margin-top:-4px}
+.entry-bar{height:100%;border-radius:3px;background:var(--accent);transition:width .4s ease}
+.entry-card.counted .entry-bar{background:var(--success)}
+.entry-right{text-align:right;min-width:100px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.dmg-val{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--text)}
+.dmg-pct{font-size:11px;color:var(--text3)}
+.count-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:transparent;font-family:'Inter',sans-serif;font-size:11px;color:var(--text3);transition:all .15s}
+.count-toggle:hover{border-color:var(--success);color:var(--success)}
+.count-toggle.active{background:rgba(61,202,138,.1);border-color:rgba(61,202,138,.3);color:var(--success)}
+.count-toggle .cb{width:14px;height:14px;border-radius:3px;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.count-toggle.active .cb::after{content:'✓'}
+.counted-label{font-size:10px;color:var(--success);font-weight:500;padding:2px 7px;background:rgba(61,202,138,.1);border:1px solid rgba(61,202,138,.25);border-radius:10px}
+/* EMPTY */
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--text3);font-size:14px}
+.empty-icon{font-size:36px;margin-bottom:10px}
+/* MEMBERS */
+.members-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:1rem}
+.member-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem}
+.member-card-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.member-avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-glow);border:1px solid rgba(123,108,246,.3);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--accent2);flex-shrink:0}
+.member-name{font-size:14px;font-weight:600;color:var(--text)}
+.member-email{font-size:11px;color:var(--text3);margin-top:1px;word-break:break-all}
+.member-guild{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 9px;border-radius:20px;background:var(--accent-glow);border:1px solid rgba(123,108,246,.25);color:var(--accent2);margin-top:6px}
+.member-stats{display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.member-stat{flex:1;text-align:center}
+.member-stat-val{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;color:var(--text)}
+.member-stat-label{font-size:10px;color:var(--text3)}
+/* MODALS */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;display:none;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:100%;max-width:880px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-sm{max-width:400px}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:.875rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0}
+.modal-header h3{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:600;color:var(--text)}
+.modal-header-right{display:flex;align-items:center;gap:10px}
+.modal-sel-count{font-size:12px;color:var(--text2)}
+.modal-done{padding:6px 16px;background:var(--accent);border:none;border-radius:var(--radius);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif}
+.modal-done:hover{opacity:.88}
+.modal-close{background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text2);font-size:13px;cursor:pointer;font-family:'Inter',sans-serif}
+.modal-filters{padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-shrink:0}
+.modal-search{flex:1;min-width:150px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:7px 11px;color:var(--text);font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color .15s}
+.modal-search:focus{border-color:rgba(123,108,246,.5)}
+.modal-search::placeholder{color:var(--text3)}
+.rarity-filters{display:flex;gap:4px}
+.rf-btn{padding:5px 11px;border-radius:var(--radius);border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:all .1s}
+.rf-btn.active-all{background:var(--accent-glow);border-color:var(--accent);color:var(--accent2)}
+.rf-btn.active-ssr{background:rgba(240,165,0,.12);border-color:var(--gold);color:var(--gold)}
+.rf-btn.active-sr{background:rgba(167,139,250,.12);border-color:var(--accent2);color:var(--accent2)}
+.rf-btn.active-r{background:rgba(136,136,168,.1);border-color:var(--text3);color:var(--text2)}
+.modal-body{padding:1.25rem;overflow-y:auto;flex:1}
+/* CHAR GRID */
+.char-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;padding:1rem 1.25rem;overflow-y:auto;flex:1}
+.char-grid::-webkit-scrollbar{width:5px}
+.char-grid::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+.char-card{position:relative;border-radius:var(--radius);border:2px solid var(--border);cursor:pointer;overflow:hidden;height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;transition:border-color .15s,transform .1s,box-shadow .15s}
+.char-card:hover{transform:translateY(-2px);border-color:var(--border2);box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.char-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 4px 16px rgba(123,108,246,.25)}
+.char-card.maxed:not(.selected){opacity:.3;cursor:not-allowed;pointer-events:none}
+.el-Fire{background:linear-gradient(160deg,#2d1212,#1e0e0e)}.el-Fire::before{background:#e24b4a}
+.el-Water{background:linear-gradient(160deg,#0e1f30,#091520)}.el-Water::before{background:#378add}
+.el-Electric{background:linear-gradient(160deg,#221c08,#161100)}.el-Electric::before{background:#f0a500}
+.el-Wind{background:linear-gradient(160deg,#0e2010,#091509)}.el-Wind::before{background:#3dca8a}
+.el-Iron{background:linear-gradient(160deg,#181824,#0f0f1a)}.el-Iron::before{background:#6a6a8a}
+.el-default{background:var(--bg3)}
+.char-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.char-el-icon{font-size:26px;margin-bottom:4px;line-height:1}
+.char-name{position:relative;z-index:1;width:100%;padding:4px 6px;text-align:center;font-size:10.5px;color:var(--text);font-weight:500;line-height:1.3;word-break:break-word}
+.char-rarity{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;padding:1px 7px;border-radius:3px;z-index:2;white-space:nowrap}
+.rarity-SSR{background:rgba(240,165,0,.25);color:#d4920a;border:1px solid rgba(240,165,0,.3)}
+.rarity-SR{background:rgba(167,139,250,.2);color:#a78bfa;border:1px solid rgba(167,139,250,.3)}
+.rarity-R{background:rgba(136,136,168,.15);color:#8888a8;border:1px solid rgba(136,136,168,.2)}
+.char-check{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:var(--accent);display:none;align-items:center;justify-content:center;font-size:11px;color:white;z-index:3;box-shadow:0 0 8px rgba(123,108,246,.7)}
+.char-card.selected .char-check{display:flex}
+.grid-empty{grid-column:1/-1;text-align:center;padding:2rem;color:var(--text3);font-size:13px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 18px;font-size:13px;color:var(--text);transition:transform .25s;z-index:200;pointer-events:none;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div><div class="loading-logo">NYTCore</div><div class="loading-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+</div>
+
+<!-- AUTH -->
+<div id="auth-screen" class="center-screen" style="display:none">
+  <div class="auth-box">
+    <div class="auth-logo">NYTCore</div>
+    <div class="auth-sub" data-i18n="authSub"></div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchTab('login')" data-i18n="signIn"></button>
+      <button class="auth-tab" id="tab-register" onclick="switchTab('register')" data-i18n="register"></button>
+    </div>
+    <div id="auth-err" class="auth-err"></div>
+    <div id="panel-login">
+      <div class="form-group"><label data-i18n="email"></label><input type="email" id="login-email" data-i18n-ph="emailPh"/></div>
+      <div class="form-group"><label data-i18n="password"></label><input type="password" id="login-pass" placeholder="••••••••"/></div>
+      <button class="btn-primary" id="btn-email-login" data-i18n="signIn"></button>
+      <div class="auth-divider"><span data-i18n="or"></span></div>
+      <button class="btn-google" id="btn-google-login">
+        <svg width="16" height="16" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.707A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 6.293C4.672 4.166 6.656 3.58 9 3.58z"/></svg>
+        <span data-i18n="continueGoogle"></span>
+      </button>
+      <div class="auth-switch"><span data-i18n="noAccount"></span> <a onclick="switchTab('register')" data-i18n="registerLink"></a></div>
+    </div>
+    <div id="panel-register" style="display:none">
+      <div class="form-group"><label data-i18n="email"></label><input type="email" id="reg-email" data-i18n-ph="emailPh"/></div>
+      <div class="form-group"><label data-i18n="password"></label><input type="password" id="reg-pass" data-i18n-ph="passwordPh"/></div>
+      <div class="form-group"><label data-i18n="confirmPassword"></label><input type="password" id="reg-pass2" data-i18n-ph="confirmPasswordPh"/></div>
+      <button class="btn-primary" id="btn-email-register" data-i18n="createAccount"></button>
+      <div class="auth-divider"><span data-i18n="or"></span></div>
+      <button class="btn-google" id="btn-google-register">
+        <svg width="16" height="16" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.707A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 6.293C4.672 4.166 6.656 3.58 9 3.58z"/></svg>
+        <span data-i18n="registerGoogle"></span>
+      </button>
+      <div class="auth-switch"><span data-i18n="haveAccount"></span> <a onclick="switchTab('login')" data-i18n="signInLink"></a></div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE SETUP -->
+<div id="profile-screen" class="center-screen" style="display:none">
+  <div class="auth-box">
+    <div class="auth-logo">NYTCore</div>
+    <div class="auth-sub" data-i18n="profileSetup"></div>
+    <div id="profile-err" class="auth-err"></div>
+    <div class="form-group">
+      <label data-i18n="commanderName"></label>
+      <input type="text" id="prof-name" data-i18n-ph="commanderNamePh" maxlength="20"/>
+      <span class="field-err" id="prof-name-err" data-i18n="nameRequired"></span>
+    </div>
+    <div class="form-group">
+      <label data-i18n="guild"></label>
+      <div class="guild-grid" id="setup-guild-grid">
+        <div class="guild-card" data-guild="NytCore" onclick="selectGuild(this,'setup')"><div class="guild-icon">🌙</div><div class="guild-name">NytCore</div></div>
+        <div class="guild-card" data-guild="RytCore" onclick="selectGuild(this,'setup')"><div class="guild-icon">⚔️</div><div class="guild-name">RytCore</div></div>
+        <div class="guild-card" data-guild="LytCore" onclick="selectGuild(this,'setup')"><div class="guild-icon">⭐</div><div class="guild-name">LytCore</div></div>
+        <div class="guild-card" data-guild="BrytCore" onclick="selectGuild(this,'setup')"><div class="guild-icon">☀️</div><div class="guild-name">BrytCore</div></div>
+        <div class="guild-card" data-guild="KytCore" onclick="selectGuild(this,'setup')"><div class="guild-icon">☁️</div><div class="guild-name">KytCore</div></div>
+      </div>
+      <span class="field-err" id="prof-guild-err" data-i18n="guildRequired"></span>
+    </div>
+    <button class="btn-primary" id="btn-save-profile" style="margin-top:8px" data-i18n="saveAndEnter"></button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">NYTCore</span>
+      <span class="topbar-sep">·</span>
+      <span class="topbar-title" data-i18n="appTitle"></span>
+      <span class="live-badge"><span class="live-dot"></span><span data-i18n="live"></span></span>
+      <span class="leader-badge" id="leader-badge" style="display:none">👑 <span data-i18n="leader"></span></span>
+    </div>
+    <div class="topbar-right">
+      <div class="lang-switcher">
+        <button class="lang-btn active" onclick="setLang('en')">EN</button>
+        <button class="lang-btn" onclick="setLang('es')">ES</button>
+        <button class="lang-btn" onclick="setLang('de')">DE</button>
+      </div>
+      <div class="user-pill">
+        <div class="avatar-fallback" id="user-av">?</div>
+        <span id="user-display-name">—</span>
+        <span class="guild-pill" id="user-guild-pill" onclick="openEditGuild()"></span>
+      </div>
+      <button class="btn-signout" id="btn-signout" data-i18n="signOut"></button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchMainTab('mocks',this)" data-i18n="tabMocks"></button>
+      <button class="tab-btn" id="tab-members-btn" onclick="switchMainTab('members',this)" style="display:none" data-i18n="tabMembers"></button>
+    </div>
+
+    <!-- MOCKS -->
+    <div class="tab-panel active" id="panel-mocks">
+      <div class="form-card">
+        <h2 data-i18n="registerRun"></h2>
+        <div class="form-grid">
+          <div class="form-group"><label data-i18n="boss"></label>
+            <select id="inp-boss">
+              <option>Modernia</option><option>Alteisen</option><option>Nihilister</option>
+              <option>Grave Digger</option><option>Snow White (CoA)</option><option>Brimstone</option>
+              <option data-i18n-opt="other"></option>
+            </select>
+          </div>
+          <div class="form-group"><label data-i18n="difficulty"></label>
+            <select id="inp-diff"><option>Hard</option><option>Normal</option><option>Easy</option></select>
+          </div>
+          <div class="form-group"><label data-i18n="damage"></label>
+            <input type="number" id="inp-dmg" data-i18n-ph="damagePh" min="0"/>
+          </div>
+        </div>
+        <div class="chars-section">
+          <div class="chars-label" data-i18n="nikkesUsed"> — <span class="chars-count" id="chars-count"></span></div>
+          <div class="selected-chips" id="selected-chips"></div>
+          <button class="btn-open-picker" id="btn-open-picker" disabled>
+            <span>🔍</span><span id="picker-btn-label" data-i18n="loadingChars"></span>
+          </button>
+        </div>
+        <div class="form-actions">
+          <button class="btn-run" id="btn-submit" data-i18n="addRun"></button>
+          <button class="btn-sec" id="btn-clear" data-i18n="clear"></button>
+        </div>
+      </div>
+
+      <div class="summary-grid" id="summary-grid" style="display:none">
+        <div class="stat-card highlight"><div class="stat-label" data-i18n="guildScore"></div><div class="stat-val" id="stat-guild-score">—</div><div class="stat-sub" id="stat-guild-sub"></div></div>
+        <div class="stat-card"><div class="stat-label" data-i18n="totalRuns"></div><div class="stat-val" id="stat-total">—</div><div class="stat-sub" data-i18n="accumulatedDmg"></div></div>
+        <div class="stat-card"><div class="stat-label" data-i18n="bestRun"></div><div class="stat-val" id="stat-best">—</div><div class="stat-sub" id="stat-best-user">—</div></div>
+        <div class="stat-card"><div class="stat-label" data-i18n="totalRegistered"></div><div class="stat-val" id="stat-count">—</div><div class="stat-sub" data-i18n="inTotal"></div></div>
+      </div>
+
+      <div class="results-header">
+        <h2 data-i18n="ranking"></h2>
+        <div class="results-actions">
+          <select class="filter-select" id="filter-boss"><option value="all" data-i18n="allBosses"></option></select>
+          <button class="btn-danger" id="btn-reset" style="display:none" data-i18n="resetAll"></button>
+        </div>
+      </div>
+      <div class="entry-list" id="entry-list">
+        <div class="empty-state"><div class="empty-icon">🎯</div><span data-i18n="noRuns"></span></div>
+      </div>
+    </div>
+
+    <!-- MEMBERS -->
+    <div class="tab-panel" id="panel-members">
+      <div class="form-card" style="margin-bottom:0">
+        <h2>👑 <span data-i18n="leaderView"></span></h2>
+      </div>
+      <div class="members-grid" id="members-grid">
+        <div class="empty-state"><div class="empty-icon">👥</div><span data-i18n="loadingMembers"></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NIKKE PICKER -->
+<div class="modal-overlay" id="char-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 data-i18n="selectNikkes"></h3>
+      <div class="modal-header-right">
+        <span class="modal-sel-count" id="modal-sel-count"></span>
+        <button class="modal-done" id="modal-done" data-i18n="confirm"></button>
+        <button class="modal-close" id="modal-close">✕</button>
+      </div>
+    </div>
+    <div class="modal-filters">
+      <input class="modal-search" id="modal-search" data-i18n-ph="searchNikke"/>
+      <div class="rarity-filters">
+        <button class="rf-btn active-all" onclick="setRarityFilter(this,'all')" data-i18n="all"></button>
+        <button class="rf-btn" onclick="setRarityFilter(this,'SSR')">SSR</button>
+        <button class="rf-btn" onclick="setRarityFilter(this,'SR')">SR</button>
+        <button class="rf-btn" onclick="setRarityFilter(this,'R')">R</button>
+      </div>
+    </div>
+    <div class="char-grid" id="char-grid"></div>
+  </div>
+</div>
+
+<!-- EDIT GUILD -->
+<div class="modal-overlay" id="edit-guild-modal">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3 data-i18n="changeGuild"></h3>
+      <button class="modal-close" id="edit-guild-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="guild-grid" id="edit-guild-grid">
+        <div class="guild-card" data-guild="NytCore" onclick="selectGuild(this,'edit')"><div class="guild-icon">🌙</div><div class="guild-name">NytCore</div></div>
+        <div class="guild-card" data-guild="RytCore" onclick="selectGuild(this,'edit')"><div class="guild-icon">⚔️</div><div class="guild-name">RytCore</div></div>
+        <div class="guild-card" data-guild="LytCore" onclick="selectGuild(this,'edit')"><div class="guild-icon">⭐</div><div class="guild-name">LytCore</div></div>
+        <div class="guild-card" data-guild="BrytCore" onclick="selectGuild(this,'edit')"><div class="guild-icon">☀️</div><div class="guild-name">BrytCore</div></div>
+        <div class="guild-card" data-guild="KytCore" onclick="selectGuild(this,'edit')"><div class="guild-icon">☁️</div><div class="guild-name">KytCore</div></div>
+      </div>
+      <button class="btn-primary" id="btn-save-guild" style="margin-top:1rem" data-i18n="saveGuild"></button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, doc, getDoc, setDoc, getDocs }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyALX9HuMNtam2rLpWhTDKf7tQF0uTpsnOY",
+  authDomain: "nytcore-tracker.firebaseapp.com",
+  projectId: "nytcore-tracker",
+  storageBucket: "nytcore-tracker.firebasestorage.app",
+  messagingSenderId: "894963122974",
+  appId: "1:894963122974:web:db95fb07d99deaf758bf0f"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+const gProvider = new GoogleAuthProvider();
+
+const LEADER_EMAILS = ['nemesiosaccella@gmail.com'];
+const GUILD_ICONS = { NytCore:'🌙', RytCore:'⚔️', LytCore:'⭐', BrytCore:'☀️', KytCore:'☁️' };
+const EL_ICON = { Fire:'🔥', Water:'💧', Electric:'⚡', Wind:'🌿', Iron:'⚙️' };
+const NIKKE_API = '/api/nikke';
+
+/* ---- i18n ---- */
+const LANGS = {
+  en: {
+    authSub:'Union Raid Tracker', signIn:'Sign in', register:'Register',
+    email:'Email', emailPh:'you@email.com', password:'Password', passwordPh:'Min. 6 characters',
+    confirmPassword:'Confirm password', confirmPasswordPh:'Repeat password',
+    or:'or', continueGoogle:'Continue with Google', registerGoogle:'Register with Google',
+    noAccount:"Don't have an account?", registerLink:'Sign up',
+    haveAccount:'Already have an account?', signInLink:'Sign in',
+    profileSetup:'Set up your commander profile',
+    commanderName:'Commander name', commanderNamePh:'The name others will see',
+    nameRequired:'Enter a name', guild:'Guild', guildRequired:'Select your guild',
+    saveAndEnter:'Save & enter',
+    appTitle:'Union Raid Tracker', live:'Live', leader:'Leader', signOut:'Sign out',
+    tabMocks:'Mocks', tabMembers:'Members',
+    registerRun:'Register run', boss:'Boss', difficulty:'Difficulty', damage:'Damage dealt',
+    damagePh:'e.g. 4500000', nikkesUsed:'Nikkes used', loadingChars:'Loading characters...',
+    addRun:'Add run', clear:'Clear',
+    guildScore:'Guild score', totalRuns:'Total runs', accumulatedDmg:'accumulated damage',
+    bestRun:'Best run', totalRegistered:'Total runs', inTotal:'registered',
+    ranking:'Mock ranking', allBosses:'All bosses', resetAll:'Reset all', noRuns:"No runs yet. Add the first one!",
+    leaderView:'Leader view — Guild members', loadingMembers:'Loading members...',
+    selectNikkes:'Select Nikkes', confirm:'Confirm', searchNikke:'Search Nikke...', all:'All',
+    changeGuild:'Change Guild', saveGuild:'Save guild',
+    marked:'Marked', mark:'Mark', maxMarked:'Max 3 runs marked per user',
+    markedLabel:'✓ Marked', runsMarked:'run(s) marked',
+    savedGuild:'✓ Guild updated', runAdded:'✓ Run registered', resetDone:'Results reset',
+    enterDamage:'Enter a valid damage value', maxNikkes:'Max 5 Nikkes per run',
+    noResults:'No results',
+    errEmail:'Enter email and password', errMin6:'Minimum 6 characters',
+    errPassMatch:'Passwords do not match', errEmailOnly:'Enter an email',
+    errGoogle:'Google error: ', errSave:'Error saving: ',
+    charsLoaded:'Select Nikkes ({n} available)', charsSelected:'{n} selected — click to change',
+    charsCount:'{n}/5 selected', memberRuns:'Runs', memberMarked:'Marked', memberScore:'Score',
+    other:'Other',
+  },
+  es: {
+    authSub:'Union Raid Tracker', signIn:'Iniciar sesión', register:'Registrarse',
+    email:'Email', emailPh:'tu@email.com', password:'Contraseña', passwordPh:'Mínimo 6 caracteres',
+    confirmPassword:'Confirmar contraseña', confirmPasswordPh:'Repetí la contraseña',
+    or:'o', continueGoogle:'Continuar con Google', registerGoogle:'Registrarse con Google',
+    noAccount:'¿No tenés cuenta?', registerLink:'Registrate',
+    haveAccount:'¿Ya tenés cuenta?', signInLink:'Iniciá sesión',
+    profileSetup:'Configurá tu perfil de comandante',
+    commanderName:'Nombre de comandante', commanderNamePh:'El nombre que verán los demás',
+    nameRequired:'Ingresá un nombre', guild:'Guild', guildRequired:'Seleccioná tu guild',
+    saveAndEnter:'Guardar y entrar',
+    appTitle:'Union Raid Tracker', live:'En vivo', leader:'Líder', signOut:'Salir',
+    tabMocks:'Mocks', tabMembers:'Miembros',
+    registerRun:'Registrar run', boss:'Boss', difficulty:'Dificultad', damage:'Daño infligido',
+    damagePh:'ej: 4500000', nikkesUsed:'Nikkes usadas', loadingChars:'Cargando personajes...',
+    addRun:'Agregar run', clear:'Limpiar',
+    guildScore:'Score del guild', totalRuns:'Total runs', accumulatedDmg:'daño acumulado',
+    bestRun:'Mejor run', totalRegistered:'Runs totales', inTotal:'registradas',
+    ranking:'Ranking del mock', allBosses:'Todos los bosses', resetAll:'Resetear todo', noRuns:'Todavía no hay runs. ¡Cargá la primera!',
+    leaderView:'Vista de líder — Miembros del guild', loadingMembers:'Cargando miembros...',
+    selectNikkes:'Seleccionar Nikkes', confirm:'Confirmar', searchNikke:'Buscar Nikke...', all:'Todas',
+    changeGuild:'Cambiar Guild', saveGuild:'Guardar guild',
+    marked:'Marcada', mark:'Marcar', maxMarked:'Máximo 3 runs marcadas por usuario',
+    markedLabel:'✓ Marcada', runsMarked:'run(s) marcada(s)',
+    savedGuild:'✓ Guild actualizada', runAdded:'✓ Run registrada', resetDone:'Resultados reseteados',
+    enterDamage:'Ingresá un daño válido', maxNikkes:'Máximo 5 Nikkes por run',
+    noResults:'Sin resultados',
+    errEmail:'Completá email y contraseña', errMin6:'Mínimo 6 caracteres',
+    errPassMatch:'Las contraseñas no coinciden', errEmailOnly:'Ingresá un email',
+    errGoogle:'Error con Google: ', errSave:'Error al guardar: ',
+    charsLoaded:'Seleccionar Nikkes ({n} disponibles)', charsSelected:'{n} seleccionada(s) — click para cambiar',
+    charsCount:'{n}/5 seleccionadas', memberRuns:'Runs', memberMarked:'Marcadas', memberScore:'Score',
+    other:'Otro',
+  },
+  de: {
+    authSub:'Union Raid Tracker', signIn:'Anmelden', register:'Registrieren',
+    email:'E-Mail', emailPh:'du@email.com', password:'Passwort', passwordPh:'Mind. 6 Zeichen',
+    confirmPassword:'Passwort bestätigen', confirmPasswordPh:'Passwort wiederholen',
+    or:'oder', continueGoogle:'Mit Google fortfahren', registerGoogle:'Mit Google registrieren',
+    noAccount:'Kein Konto?', registerLink:'Registrieren',
+    haveAccount:'Bereits ein Konto?', signInLink:'Anmelden',
+    profileSetup:'Dein Kommandantenprofil einrichten',
+    commanderName:'Kommandantenname', commanderNamePh:'Der Name, den andere sehen',
+    nameRequired:'Gib einen Namen ein', guild:'Gilde', guildRequired:'Wähle deine Gilde',
+    saveAndEnter:'Speichern & eintreten',
+    appTitle:'Union Raid Tracker', live:'Live', leader:'Anführer', signOut:'Abmelden',
+    tabMocks:'Mocks', tabMembers:'Mitglieder',
+    registerRun:'Run registrieren', boss:'Boss', difficulty:'Schwierigkeit', damage:'Angerichteter Schaden',
+    damagePh:'z.B. 4500000', nikkesUsed:'Verwendete Nikkes', loadingChars:'Charaktere laden...',
+    addRun:'Run hinzufügen', clear:'Löschen',
+    guildScore:'Gildenpunktzahl', totalRuns:'Runs gesamt', accumulatedDmg:'angesammelter Schaden',
+    bestRun:'Bester Run', totalRegistered:'Runs gesamt', inTotal:'registriert',
+    ranking:'Mock-Rangliste', allBosses:'Alle Bosse', resetAll:'Alles zurücksetzen', noRuns:'Noch keine Runs. Füge den ersten hinzu!',
+    leaderView:'Anführeransicht — Gildenmitglieder', loadingMembers:'Mitglieder laden...',
+    selectNikkes:'Nikkes auswählen', confirm:'Bestätigen', searchNikke:'Nikke suchen...', all:'Alle',
+    changeGuild:'Gilde ändern', saveGuild:'Gilde speichern',
+    marked:'Markiert', mark:'Markieren', maxMarked:'Maximal 3 markierte Runs pro Spieler',
+    markedLabel:'✓ Markiert', runsMarked:'Run(s) markiert',
+    savedGuild:'✓ Gilde aktualisiert', runAdded:'✓ Run registriert', resetDone:'Ergebnisse zurückgesetzt',
+    enterDamage:'Gib einen gültigen Schadenswert ein', maxNikkes:'Maximal 5 Nikkes pro Run',
+    noResults:'Keine Ergebnisse',
+    errEmail:'E-Mail und Passwort eingeben', errMin6:'Mindestens 6 Zeichen',
+    errPassMatch:'Passwörter stimmen nicht überein', errEmailOnly:'E-Mail eingeben',
+    errGoogle:'Google-Fehler: ', errSave:'Speicherfehler: ',
+    charsLoaded:'Nikkes auswählen ({n} verfügbar)', charsSelected:'{n} ausgewählt — klicken zum Ändern',
+    charsCount:'{n}/5 ausgewählt', memberRuns:'Runs', memberMarked:'Markiert', memberScore:'Score',
+    other:'Sonstiges',
+  }
+};
+
+let currentLang = 'en';
+function t(key, vars={}) {
+  let str = LANGS[currentLang][key] || LANGS['en'][key] || key;
+  Object.entries(vars).forEach(([k,v]) => { str = str.replace(`{${k}}`, v); });
+  return str;
+}
+window.setLang = function(lang) {
+  currentLang = lang;
+  localStorage.setItem('nytcore_lang', lang);
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.textContent===lang.toUpperCase()));
+  applyTranslations();
+  renderEntries();
+  updateCharsCount();
+};
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    if (el.tagName==='OPTION') el.textContent = t(key);
+    else el.textContent = t(key);
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    el.placeholder = t(el.dataset.i18nPh);
+  });
+  document.querySelectorAll('[data-i18n-opt]').forEach(el => {
+    el.textContent = t(el.dataset.i18nOpt);
+  });
+  // chars label special case
+  const cl = document.querySelector('.chars-label');
+  if (cl) cl.innerHTML = t('nikkesUsed') + ' — <span class="chars-count" id="chars-count">' + (document.getElementById('chars-count')?.textContent||'') + '</span>';
+  // filter first option
+  const fb = document.getElementById('filter-boss');
+  if (fb?.options[0]) fb.options[0].textContent = t('allBosses');
+}
+
+/* ---- CORE STATE ---- */
+let currentUser=null, userProfile=null, isLeader=false;
+let allEntries=[], unsubRuns=null;
+let selectedGuildSetup=null, selectedGuildEdit=null;
+let nikkeList=[], selectedNikkes=[], rarityFilter='all';
+
+const $ = id => document.getElementById(id);
+function fmtDmg(n){if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(2)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toLocaleString();}
+function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
+function showErr(id,msg){const el=$(id);el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',4000);}
+function hideLoading(){const ov=$('loading-overlay');ov.style.opacity='0';setTimeout(()=>ov.style.display='none',300);}
+function showScreen(name){['auth','profile','app'].forEach(s=>{const el=$(s+'-screen');el.style.display=s===name?(name==='app'?'block':'flex'):'none';});}
+
+/* ---- TABS ---- */
+window.switchTab=function(tab){
+  $('panel-login').style.display=tab==='login'?'block':'none';
+  $('panel-register').style.display=tab==='register'?'block':'none';
+  $('tab-login').classList.toggle('active',tab==='login');
+  $('tab-register').classList.toggle('active',tab==='register');
+  $('auth-err').style.display='none';
+};
+window.switchMainTab=function(name,btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');$('panel-'+name).classList.add('active');
+  if(name==='members')loadMembers();
+};
+
+/* ---- GUILD ---- */
+window.selectGuild=function(el,ctx){
+  const grid=ctx==='setup'?'setup-guild-grid':'edit-guild-grid';
+  document.querySelectorAll('#'+grid+' .guild-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  if(ctx==='setup')selectedGuildSetup=el.dataset.guild;
+  else selectedGuildEdit=el.dataset.guild;
+};
+window.openEditGuild=function(){
+  selectedGuildEdit=userProfile?.guild||null;
+  document.querySelectorAll('#edit-guild-grid .guild-card').forEach(c=>c.classList.toggle('selected',c.dataset.guild===selectedGuildEdit));
+  $('edit-guild-modal').classList.add('open');
+};
+$('edit-guild-close').onclick=()=>$('edit-guild-modal').classList.remove('open');
+$('edit-guild-modal').addEventListener('click',e=>{if(e.target===$('edit-guild-modal'))$('edit-guild-modal').classList.remove('open');});
+$('btn-save-guild').onclick=async()=>{
+  if(!selectedGuildEdit){showToast(t('guildRequired'));return;}
+  if(selectedGuildEdit===userProfile.guild){$('edit-guild-modal').classList.remove('open');return;}
+  const btn=$('btn-save-guild');btn.disabled=true;
+  try{
+    await updateDoc(doc(db,'users',currentUser.uid),{guild:selectedGuildEdit});
+    userProfile.guild=selectedGuildEdit;
+    $('user-guild-pill').textContent=(GUILD_ICONS[selectedGuildEdit]||'')+' '+selectedGuildEdit+' ✏️';
+    $('edit-guild-modal').classList.remove('open');showToast(t('savedGuild'));
+  }catch(e){showToast(t('errSave')+e.message);}
+  btn.disabled=false;
+};
+
+/* ---- NIKKE LIST ---- */
+async function loadNikkeList(){
+  try{
+    const res=await fetch(NIKKE_API);
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    const nodes=json.result.data.allCharacters.nodes;
+    const seen=new Set();
+    nikkeList=nodes.filter(n=>{if(seen.has(n.name))return false;seen.add(n.name);return true;}).sort((a,b)=>a.name.localeCompare(b.name));
+    $('btn-open-picker').disabled=false;
+    $('picker-btn-label').textContent=t('charsLoaded',{n:nikkeList.length});
+  }catch(e){
+    $('picker-btn-label').textContent='⚠ '+t('loadingChars');
+    $('btn-open-picker').disabled=false;
+  }
+}
+
+/* ---- PICKER MODAL ---- */
+function openModal(){$('char-modal').classList.add('open');$('modal-search').value='';renderGrid();setTimeout(()=>$('modal-search').focus(),100);}
+function closeModal(){$('char-modal').classList.remove('open');}
+$('btn-open-picker').onclick=()=>{if(nikkeList.length===0){loadNikkeList().then(openModal);return;}openModal();};
+$('modal-close').onclick=closeModal;
+$('modal-done').onclick=()=>{closeModal();renderChips();updateCharsCount();};
+$('char-modal').addEventListener('click',e=>{if(e.target===$('char-modal'))closeModal();});
+$('modal-search').addEventListener('input',renderGrid);
+
+window.setRarityFilter=function(btn,rarity){
+  document.querySelectorAll('.rf-btn').forEach(b=>b.className='rf-btn');
+  btn.classList.add('active-'+rarity.toLowerCase());
+  rarityFilter=rarity;renderGrid();
+};
+function renderGrid(){
+  const q=$('modal-search').value.trim().toLowerCase();
+  const grid=$('char-grid');const atMax=selectedNikkes.length>=5;
+  const filtered=nikkeList.filter(n=>{
+    if(rarityFilter!=='all'&&n.rarity!==rarityFilter)return false;
+    if(q&&!n.name.toLowerCase().includes(q))return false;
+    return true;
+  });
+  if(filtered.length===0){grid.innerHTML=`<div class="grid-empty">${t('noResults')}</div>`;return;}
+  grid.innerHTML=filtered.map(n=>{
+    const sel=selectedNikkes.includes(n.name);const maxed=atMax&&!sel;
+    const el=n.element||'default';const icon=EL_ICON[el]||'★';
+    const rc='rarity-'+n.rarity.replace(' ','');
+    return `<div class="char-card el-${el}${sel?' selected':''}${maxed?' maxed':''}" data-name="${n.name.replace(/"/g,'&quot;')}" onclick="toggleChar(this)">
+      <div class="char-check">✓</div><div class="char-el-icon">${icon}</div>
+      <div class="char-name">${n.name}</div><span class="char-rarity ${rc}">${n.rarity}</span>
+    </div>`;
+  }).join('');
+  $('modal-sel-count').textContent=t('charsCount',{n:selectedNikkes.length}).replace('/5','/'+'5');
+}
+window.toggleChar=function(el){
+  const name=el.dataset.name;
+  if(selectedNikkes.includes(name))selectedNikkes=selectedNikkes.filter(n=>n!==name);
+  else{if(selectedNikkes.length>=5){showToast(t('maxNikkes'));return;}selectedNikkes.push(name);}
+  renderGrid();
+};
+function renderChips(){$('selected-chips').innerHTML=selectedNikkes.map(n=>`<span class="sel-chip" onclick="removeChip('${n.replace(/'/g,"\\'")}'">${n} <span>✕</span></span>`).join('');}
+window.removeChip=function(name){selectedNikkes=selectedNikkes.filter(n=>n!==name);renderChips();updateCharsCount();};
+function updateCharsCount(){
+  const c=$('chars-count');if(c)c.textContent=t('charsCount',{n:selectedNikkes.length});
+  if(nikkeList.length>0){
+    $('picker-btn-label').textContent=selectedNikkes.length>0
+      ?t('charsSelected',{n:selectedNikkes.length})
+      :t('charsLoaded',{n:nikkeList.length});
+  }
+}
+function clearForm(){$('inp-dmg').value='';selectedNikkes=[];renderChips();updateCharsCount();}
+
+/* ---- AUTH ---- */
+const loadingTimeout=setTimeout(()=>{hideLoading();showScreen('auth');},6000);
+onAuthStateChanged(auth,async user=>{
+  clearTimeout(loadingTimeout);
+  if(user){
+    currentUser=user;isLeader=LEADER_EMAILS.includes(user.email);
+    const profile=await loadProfile(user.uid);
+    hideLoading();
+    if(!profile||!profile.commanderName)showScreen('profile');
+    else{userProfile=profile;initApp();}
+  }else{
+    currentUser=null;userProfile=null;isLeader=false;
+    if(unsubRuns){unsubRuns();unsubRuns=null;}
+    hideLoading();showScreen('auth');
+  }
+});
+async function loadProfile(uid){const snap=await getDoc(doc(db,'users',uid));return snap.exists()?snap.data():null;}
+
+const AUTH_ERR={'auth/user-not-found':'No account with that email.','auth/wrong-password':'Wrong password.','auth/invalid-email':'Invalid email.','auth/invalid-credential':'Invalid email or password.','auth/email-already-in-use':'Account already exists.','auth/weak-password':'Password too weak.'};
+
+$('btn-email-login').onclick=async()=>{
+  const email=$('login-email').value.trim(),pass=$('login-pass').value;
+  if(!email||!pass){showErr('auth-err',t('errEmail'));return;}
+  try{await signInWithEmailAndPassword(auth,email,pass);}catch(e){showErr('auth-err',AUTH_ERR[e.code]||e.message);}
+};
+$('btn-email-register').onclick=async()=>{
+  const email=$('reg-email').value.trim(),pass=$('reg-pass').value,pass2=$('reg-pass2').value;
+  if(!email){showErr('auth-err',t('errEmailOnly'));return;}
+  if(pass.length<6){showErr('auth-err',t('errMin6'));return;}
+  if(pass!==pass2){showErr('auth-err',t('errPassMatch'));return;}
+  try{await createUserWithEmailAndPassword(auth,email,pass);}catch(e){showErr('auth-err',AUTH_ERR[e.code]||e.message);}
+};
+async function googleLogin(){try{await signInWithPopup(auth,gProvider);}catch(e){showErr('auth-err',t('errGoogle')+e.message);}}
+$('btn-google-login').onclick=googleLogin;$('btn-google-register').onclick=googleLogin;
+
+$('btn-save-profile').onclick=async()=>{
+  const name=$('prof-name').value.trim();let valid=true;
+  $('prof-name-err').style.display=name?'none':'block';if(!name)valid=false;
+  $('prof-guild-err').style.display=selectedGuildSetup?'none':'block';if(!selectedGuildSetup)valid=false;
+  if(!valid)return;
+  const btn=$('btn-save-profile');btn.disabled=true;
+  try{
+    const data={commanderName:name,guild:selectedGuildSetup,uid:currentUser.uid,email:currentUser.email,createdAt:serverTimestamp()};
+    await setDoc(doc(db,'users',currentUser.uid),data,{merge:true});
+    userProfile=data;initApp();
+  }catch(e){showErr('profile-err',t('errSave')+e.message);btn.disabled=false;}
+};
+$('btn-signout').onclick=()=>signOut(auth);
+
+/* ---- INIT ---- */
+function initApp(){
+  // restore saved lang
+  const saved=localStorage.getItem('nytcore_lang');
+  if(saved&&LANGS[saved]){currentLang=saved;document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b.textContent===saved.toUpperCase()));}
+  applyTranslations();
+  showScreen('app');
+  const name=userProfile.commanderName;
+  $('user-display-name').textContent=name;
+  $('user-av').textContent=name[0].toUpperCase();
+  $('user-guild-pill').textContent=(GUILD_ICONS[userProfile.guild]||'')+' '+userProfile.guild+' ✏️';
+  if(isLeader){$('leader-badge').style.display='inline-flex';$('tab-members-btn').style.display='inline-block';}
+  loadNikkeList();
+  if(unsubRuns)unsubRuns();
+  const q=query(collection(db,'runs'),orderBy('createdAt','desc'));
+  unsubRuns=onSnapshot(q,snap=>{allEntries=snap.docs.map(d=>({id:d.id,...d.data()}));renderEntries();});
+}
+
+/* ---- TOGGLE COUNTED ---- */
+window.toggleCounted=async function(runId,currentState){
+  const run=allEntries.find(e=>e.id===runId);
+  if(!run||run.uid!==currentUser.uid)return;
+  if(!currentState){
+    const myCountedRuns=allEntries.filter(e=>e.uid===currentUser.uid&&e.counted);
+    if(myCountedRuns.length>=3){showToast(t('maxMarked'));return;}
+  }
+  try{await updateDoc(doc(db,'runs',runId),{counted:!currentState});}
+  catch(e){showToast(t('errSave')+e.message);}
+};
+
+/* ---- SUBMIT ---- */
+$('btn-submit').onclick=async()=>{
+  const boss=$('inp-boss').value,diff=$('inp-diff').value,dmg=parseInt($('inp-dmg').value);
+  if(!dmg||dmg<=0){showToast(t('enterDamage'));return;}
+  const btn=$('btn-submit');btn.disabled=true;
+  try{
+    await addDoc(collection(db,'runs'),{uid:currentUser.uid,userName:userProfile.commanderName,guild:userProfile.guild,boss,diff,dmg,chars:[...selectedNikkes],counted:false,createdAt:serverTimestamp()});
+    clearForm();showToast(t('runAdded'));
+  }catch(e){showToast(t('errSave')+e.message);}
+  btn.disabled=false;
+};
+$('btn-clear').onclick=clearForm;
+$('filter-boss').onchange=renderEntries;
+$('btn-reset').onclick=async()=>{
+  if(!confirm(t('resetAll')+'?'))return;
+  await Promise.all(allEntries.map(e=>deleteDoc(doc(db,'runs',e.id))));
+  showToast(t('resetDone'));
+};
+
+/* ---- RENDER ---- */
+function renderEntries(){
+  const fb=$('filter-boss'),filter=fb.value;
+  const entries=filter==='all'?allEntries:allEntries.filter(e=>e.boss===filter);
+  const sorted=[...entries].sort((a,b)=>b.dmg-a.dmg);
+  const maxDmg=sorted[0]?.dmg||1;
+  const bosses=[...new Set(allEntries.map(e=>e.boss))],cur=fb.value;
+  fb.innerHTML=`<option value="all">${t('allBosses')}</option>`;
+  bosses.forEach(b=>{const o=document.createElement('option');o.value=b;o.textContent=b;fb.appendChild(o);});
+  if(bosses.includes(cur))fb.value=cur;
+
+  if(allEntries.length>0){
+    $('summary-grid').style.display='grid';
+    const total=allEntries.reduce((s,e)=>s+e.dmg,0);
+    const best=allEntries.reduce((b,e)=>e.dmg>b.dmg?e:b,allEntries[0]);
+    const countedRuns=allEntries.filter(e=>e.counted);
+    const guildScore=countedRuns.reduce((s,e)=>s+e.dmg,0);
+    $('stat-guild-score').textContent=fmtDmg(guildScore||0);
+    $('stat-guild-sub').textContent=countedRuns.length+' '+t('runsMarked');
+    $('stat-total').textContent=fmtDmg(total);
+    $('stat-best').textContent=fmtDmg(best.dmg);
+    $('stat-best-user').textContent=best.userName;
+    $('stat-count').textContent=allEntries.length;
+    $('btn-reset').style.display='block';
+  }else{$('summary-grid').style.display='none';$('btn-reset').style.display='none';}
+
+  const entryList=$('entry-list');
+  if(sorted.length===0){entryList.innerHTML=`<div class="empty-state"><div class="empty-icon">🎯</div>${t('noRuns')}</div>`;return;}
+
+  entryList.innerHTML=sorted.map((e,i)=>{
+    const isOwn=e.uid===currentUser?.uid;
+    const rankClass=i===0?'gold':i===1?'silver':i===2?'bronze':'';
+    const diffClass=e.diff==='Hard'?'diff-hard':e.diff==='Normal'?'diff-normal':'diff-easy';
+    const pct=Math.round(e.dmg/maxDmg*100);
+    const ts=e.createdAt?.toDate?e.createdAt.toDate().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+    const gi=GUILD_ICONS[e.guild]||'';
+    const chars=e.chars?.length?`<div class="entry-chars">${e.chars.map(c=>`<span class="char-tag">${c}</span>`).join('')}</div>`:'';
+    const countedSection=isOwn
+      ?`<button class="count-toggle ${e.counted?'active':''}" onclick="toggleCounted('${e.id}',${!!e.counted})">
+           <span class="cb"></span>${e.counted?t('marked'):t('mark')}
+         </button>`
+      :(e.counted?`<span class="counted-label">${t('markedLabel')}</span>`:'');
+    return `<div class="entry-card ${isOwn?'own-entry':''} ${e.counted?'counted':''}">
+      <div class="rank-num ${rankClass}">#${i+1}</div>
+      <div class="entry-body">
+        <div class="entry-top">
+          <span class="entry-user">${e.userName}${isOwn?` <span class="entry-own-label">(${currentLang==='de'?'Sie':'vos'})</span>`:''}</span>
+          <span class="boss-tag">${gi} ${e.guild||''}</span>
+          <span class="boss-tag">${e.boss}</span>
+          <span class="diff-tag ${diffClass}">${e.diff}</span>
+        </div>
+        <div class="entry-meta">${ts}</div>${chars}
+      </div>
+      <div class="entry-right">
+        <div class="dmg-val">${fmtDmg(e.dmg)}</div>
+        <div class="dmg-pct">${pct}% ${currentLang==='de'?'vom Besten':'del mejor'}</div>
+        ${countedSection}
+      </div>
+      <div class="entry-bar-wrap"><div class="entry-bar" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+/* ---- MEMBERS ---- */
+async function loadMembers(){
+  const grid=$('members-grid');
+  grid.innerHTML=`<div class="empty-state"><div class="empty-icon">⏳</div>${t('loadingMembers')}</div>`;
+  try{
+    const snap=await getDocs(collection(db,'users'));
+    const members=snap.docs.map(d=>d.data());
+    if(members.length===0){grid.innerHTML=`<div class="empty-state">${t('noRuns')}</div>`;return;}
+    grid.innerHTML=members.map(m=>{
+      const myRuns=allEntries.filter(e=>e.uid===m.uid);
+      const countedRuns=myRuns.filter(e=>e.counted);
+      const score=countedRuns.reduce((s,e)=>s+e.dmg,0);
+      const gi=GUILD_ICONS[m.guild]||'';
+      return `<div class="member-card">
+        <div class="member-card-top">
+          <div class="member-avatar">${(m.commanderName||'?')[0].toUpperCase()}</div>
+          <div><div class="member-name">${m.commanderName||'—'}</div><div class="member-email">${m.email||''}</div></div>
+        </div>
+        <div class="member-guild">${gi} ${m.guild||'—'}</div>
+        <div class="member-stats">
+          <div class="member-stat"><div class="member-stat-val">${myRuns.length}</div><div class="member-stat-label">${t('memberRuns')}</div></div>
+          <div class="member-stat"><div class="member-stat-val">${countedRuns.length}/3</div><div class="member-stat-label">${t('memberMarked')}</div></div>
+          <div class="member-stat"><div class="member-stat-val">${score>0?fmtDmg(score):'—'}</div><div class="member-stat-label">${t('memberScore')}</div></div>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(e){grid.innerHTML=`<div class="empty-state">${t('errSave')}${e.message}</div>`;}
+}
+</script>
+</body>
+</html>
